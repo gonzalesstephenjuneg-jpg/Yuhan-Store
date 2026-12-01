@@ -241,6 +241,12 @@ let db = null;
                     showToast('Live updates disconnected. Check the Supabase Realtime setup.', 'error');
                 }
             }, refreshBranchesFromCloud);
+            window.setInterval(() => {
+                if (!document.hidden) loadCustomersFromSQLite(false);
+            }, 10000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) loadCustomersFromSQLite(false);
+            });
         };
 
         
@@ -299,7 +305,7 @@ let db = null;
         }
 
         
-        async function loadCustomersFromSQLite() {
+        async function loadCustomersFromSQLite(showError = true) {
             if (!cloudSession) return;
             try {
                 const branchMap = Object.fromEntries(cloudSession.branches.map(branch => [branch.id, branch.name]));
@@ -310,7 +316,7 @@ let db = null;
                 refreshAllViews();
             } catch (error) {
                 console.error('Could not load Supabase customers:', error);
-                showToast(error.message || 'Could not load shared records.', 'error');
+                if (showError) showToast(error.message || 'Could not load shared records.', 'error');
             }
         }
 

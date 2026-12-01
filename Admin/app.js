@@ -178,10 +178,11 @@ let db = null;
         window.onload = async function() {
             document.getElementById('current-date-display').innerText = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
             setAdminAuthButtons(false);
-            if (sessionStorage.getItem('sny_admin_login_requested') !== 'true') return;
+            const loginRequested = sessionStorage.getItem('sny_admin_login_requested') === 'true';
             sessionStorage.removeItem('sny_admin_login_requested');
 
             try {
+                if (!loginRequested && !await window.SNYCloud.hasSession()) return;
                 cloudSession = await window.SNYCloud.initialize('admin');
                 setAdminAuthButtons(true);
                 populateBranchControls();

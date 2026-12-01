@@ -12,12 +12,19 @@
 
     const client = window.supabase.createClient(url, anonKey, {
         auth: {
-            persistSession: window.SNY_REQUIRE_FRESH_LOGIN !== true
+            persistSession: true
         }
     });
 
+    async function hasSession() {
+        const sessionResult = await client.auth.getSession();
+        if (sessionResult.error) throw sessionResult.error;
+        return Boolean(sessionResult.data.session);
+    }
+
     async function signInIfNeeded() {
         const sessionResult = await client.auth.getSession();
+        if (sessionResult.error) throw sessionResult.error;
         if (sessionResult.data.session) return sessionResult.data.session;
 
         const email = window.prompt('Supabase account email:');
@@ -183,6 +190,7 @@
     window.SNYCloud = {
         ready: true,
         client,
+        hasSession,
         initialize,
         signOut,
         getBranches,

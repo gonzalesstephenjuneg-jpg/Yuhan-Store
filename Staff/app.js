@@ -156,9 +156,10 @@ let db = null;
 
         window.onload = async function() {
             setStaffAuthButtons(false);
-            if (sessionStorage.getItem('sny_staff_login_requested') !== 'true') return;
+            const loginRequested = sessionStorage.getItem('sny_staff_login_requested') === 'true';
             sessionStorage.removeItem('sny_staff_login_requested');
             try {
+                if (!loginRequested && !await window.SNYCloud.hasSession()) return;
                 isAdmin = false;
                 cloudSession = await window.SNYCloud.initialize('staff');
                 setStaffAuthButtons(true);

@@ -156,6 +156,7 @@ let db = null;
         }
 
         window.onload = async function() {
+            document.getElementById('current-date-display').innerText = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
             setStaffAuthButtons(false);
             const loginRequested = sessionStorage.getItem('sny_staff_login_requested') === 'true';
             sessionStorage.removeItem('sny_staff_login_requested');

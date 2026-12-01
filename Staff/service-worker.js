@@ -1,4 +1,4 @@
-const CACHE_NAME = 'store-ni-yuhan-staff-v11';
+const CACHE_NAME = 'store-ni-yuhan-staff-v12';
 const CACHE_PREFIX = 'store-ni-yuhan-staff-';
 const LEGACY_CACHE_NAMES = new Set(['store-ni-yuhan-v3']);
 const APP_FILES = [

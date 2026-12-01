@@ -12,7 +12,7 @@
 
     const client = window.supabase.createClient(url, anonKey, {
         auth: {
-            persistSession: false,
+            persistSession: true,
             autoRefreshToken: true,
             detectSessionInUrl: false
         }

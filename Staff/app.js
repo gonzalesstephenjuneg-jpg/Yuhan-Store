@@ -24,14 +24,6 @@ let db = null;
             document.getElementById('staff-logout-button').classList.toggle('flex', isAuthenticated);
         }
 
-        function setStaffAuthGate(isRequired) {
-            const gate = document.getElementById('staff-auth-gate');
-            gate.classList.toggle('hidden', !isRequired);
-            document.querySelector('aside').inert = isRequired;
-            document.querySelector('main').inert = isRequired;
-            if (isRequired) gate.querySelector('button').focus();
-        }
-
         async function loginStaff() {
             try {
                 await window.SNYCloud.signOut();
@@ -168,14 +160,10 @@ let db = null;
             const loginRequested = sessionStorage.getItem('sny_staff_login_requested') === 'true';
             sessionStorage.removeItem('sny_staff_login_requested');
             try {
-                if (!loginRequested && !await window.SNYCloud.hasSession()) {
-                    setStaffAuthGate(true);
-                    return;
-                }
+                if (!loginRequested && !await window.SNYCloud.hasSession()) return;
                 isAdmin = false;
                 cloudSession = await window.SNYCloud.initialize('staff');
                 setStaffAuthButtons(true);
-                setStaffAuthGate(false);
                 const assignedBranch = cloudSession.branches.find(branch => branch.id === cloudSession.profile.branch_id);
                 currentBranch = assignedBranch.name;
                 localStorage.setItem('sny_branches', JSON.stringify(cloudSession.branches.map(branch => branch.name)));
@@ -222,7 +210,6 @@ let db = null;
                 console.error('Could not start the local app:', error);
                 showToast(error.message || 'Could not start the local database.', 'error');
                 setStaffAuthButtons(false);
-                setStaffAuthGate(true);
             }
         };
 
@@ -354,7 +341,6 @@ let db = null;
 
             if (!appInitialized || !cloudSession) {
                 showToast('Sign in with an assigned Staff account before saving records.', 'error');
-                setStaffAuthGate(true);
                 return;
             }
 

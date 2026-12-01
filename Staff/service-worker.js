@@ -7,8 +7,9 @@ const APP_FILES = [
     './tailwind-config.js',
     './app.js',
     './manifest.webmanifest',
-    './icons/icon-192.png',
-    './icons/icon-512.png'
+    '../store-logo.png',
+    './icons/store-logo-192.png',
+    './icons/store-logo-512.png'
 ];
 const STATIC_CDN_HOSTS = new Set([
     'cdn.tailwindcss.com',

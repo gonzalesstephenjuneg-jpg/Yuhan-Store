@@ -9,8 +9,9 @@ const APP_FILES = [
     './manifest.webmanifest',
     '../supabase-config.js',
     '../supabase-client.js',
-    '../Staff/icons/icon-192.png',
-    '../Staff/icons/icon-512.png'
+    '../store-logo.png',
+    '../Staff/icons/store-logo-192.png',
+    '../Staff/icons/store-logo-512.png'
 ];
 const STATIC_CDN_HOSTS = new Set([
     'cdn.tailwindcss.com',

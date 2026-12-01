@@ -871,7 +871,7 @@ let db = null;
         }
 
         function formatCurrency(amount) {
-            return 'ג‚±' + (parseFloat(amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return '\u20B1' + (parseFloat(amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
         function escapeHtml(str) {

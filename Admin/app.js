@@ -428,23 +428,23 @@ let db = null;
                 const file = files[i];
                 let inferredBranch = defaultTag === 'AUTO' ? detectBranchFromAddress('', file.name) : defaultTag;
                 
-                logMessages.innerHTML += `<div class="text-cyan-400">-> Reading file: <strong>${file.name}</strong> (Branch Tag: ${inferredBranch})</div>`;
+                appendImportLog(`-> Reading file: ${file.name} (Branch Tag: ${inferredBranch})`, 'text-cyan-400');
 
                 try {
                     if (file.name.endsWith('.db') || file.name.endsWith('.sqlite') || file.name.endsWith('.sqlite3')) {
                         const importedCount = await processSQLiteBranchFile(file, inferredBranch, strategy);
                         totalImported += importedCount;
-                        logMessages.innerHTML += `<div class="text-emerald-400">  ✓ Merged ${importedCount} record(s) from SQLite database.</div>`;
+                        appendImportLog(`  ✓ Merged ${importedCount} record(s) from SQLite database.`, 'text-emerald-400');
                     } else if (file.name.endsWith('.json')) {
                         const importedCount = await processJSONBranchFile(file, inferredBranch, strategy);
                         totalImported += importedCount;
-                        logMessages.innerHTML += `<div class="text-emerald-400">  ✓ Merged ${importedCount} record(s) from JSON dataset.</div>`;
+                        appendImportLog(`  ✓ Merged ${importedCount} record(s) from JSON dataset.`, 'text-emerald-400');
                     } else {
-                        logMessages.innerHTML += `<div class="text-amber-400">  ! Skipped unsupported format for ${file.name}.</div>`;
+                        appendImportLog(`  ! Skipped unsupported format for ${file.name}.`, 'text-amber-400');
                     }
                 } catch (err) {
                     console.error("Branch import error:", err);
-                    logMessages.innerHTML += `<div class="text-rose-400">  ✗ Failed to process ${file.name}: ${err.message}</div>`;
+                    appendImportLog(`  ✗ Failed to process ${file.name}: ${err.message}`, 'text-rose-400');
                 }
             }
 
@@ -1069,6 +1069,13 @@ let db = null;
 
         function escapeHtml(str) {
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function appendImportLog(message, tone) {
+            const line = document.createElement('div');
+            line.className = tone;
+            line.textContent = message;
+            logMessages.appendChild(line);
         }
 
         function showToast(message, type = 'info') {

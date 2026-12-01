@@ -12,7 +12,9 @@
 
     const client = window.supabase.createClient(url, anonKey, {
         auth: {
-            persistSession: true
+            persistSession: false,
+            autoRefreshToken: true,
+            detectSessionInUrl: false
         }
     });
 
@@ -183,7 +185,7 @@
         if (sessionResult.error) throw sessionResult.error;
         if (!sessionResult.data.session) return;
 
-        const { error } = await client.auth.signOut({ scope: 'local' });
+        const { error } = await client.auth.signOut({ scope: 'global' });
         if (error) throw error;
     }
 

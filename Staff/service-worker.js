@@ -1,10 +1,10 @@
-const CACHE_NAME = 'store-ni-yuhan-staff-v5';
+const CACHE_NAME = 'store-ni-yuhan-staff-v6';
 const CACHE_PREFIX = 'store-ni-yuhan-staff-';
 const LEGACY_CACHE_NAMES = new Set(['store-ni-yuhan-v3']);
 const APP_FILES = [
     './index.html',
     './styles.css',
-    './tailwind-config.js',
+    './styles-tailwind.css',
     './app.js',
     './manifest.webmanifest',
     '../store-logo.png',
@@ -12,7 +12,6 @@ const APP_FILES = [
     './icons/store-logo-512.png'
 ];
 const STATIC_CDN_HOSTS = new Set([
-    'cdn.tailwindcss.com',
     'cdnjs.cloudflare.com',
     'cdn.jsdelivr.net',
     'fonts.googleapis.com',

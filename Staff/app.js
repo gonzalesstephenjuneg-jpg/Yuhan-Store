@@ -12,6 +12,7 @@ let db = null;
         let appInitialized = false;
         let deferredInstallPrompt = null;
         let cloudSession = null;
+        let realtimeRefreshTimeout = null;
         const defaultBranchNames = ['Calinog', 'Dumalag', 'Tapaz'];
 
         const sampleSeedData = [];
@@ -21,6 +22,14 @@ let db = null;
             document.getElementById('staff-login-button').classList.toggle('flex', !isAuthenticated);
             document.getElementById('staff-logout-button').classList.toggle('hidden', !isAuthenticated);
             document.getElementById('staff-logout-button').classList.toggle('flex', isAuthenticated);
+        }
+
+        function setStaffAuthGate(isRequired) {
+            const gate = document.getElementById('staff-auth-gate');
+            gate.classList.toggle('hidden', !isRequired);
+            document.querySelector('aside').inert = isRequired;
+            document.querySelector('main').inert = isRequired;
+            if (isRequired) gate.querySelector('button').focus();
         }
 
         async function loginStaff() {
@@ -159,10 +168,14 @@ let db = null;
             const loginRequested = sessionStorage.getItem('sny_staff_login_requested') === 'true';
             sessionStorage.removeItem('sny_staff_login_requested');
             try {
-                if (!loginRequested && !await window.SNYCloud.hasSession()) return;
+                if (!loginRequested && !await window.SNYCloud.hasSession()) {
+                    setStaffAuthGate(true);
+                    return;
+                }
                 isAdmin = false;
                 cloudSession = await window.SNYCloud.initialize('staff');
                 setStaffAuthButtons(true);
+                setStaffAuthGate(false);
                 const assignedBranch = cloudSession.branches.find(branch => branch.id === cloudSession.profile.branch_id);
                 currentBranch = assignedBranch.name;
                 localStorage.setItem('sny_branches', JSON.stringify(cloudSession.branches.map(branch => branch.name)));
@@ -195,10 +208,21 @@ let db = null;
                 togglePaymentMethodFields();
                 initDefaultFormLedger();
                 appInitialized = true;
+                window.SNYCloud.subscribeToChanges(() => {
+                    clearTimeout(realtimeRefreshTimeout);
+                    realtimeRefreshTimeout = setTimeout(loadCustomersFromSQLite, 300);
+                }, status => {
+                    if (status === 'SUBSCRIBED') return;
+                    console.error(`Supabase live-update channel status: ${status}`);
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        showToast('Live updates disconnected. Check the Supabase Realtime setup.', 'error');
+                    }
+                });
             } catch (error) {
                 console.error('Could not start the local app:', error);
                 showToast(error.message || 'Could not start the local database.', 'error');
                 setStaffAuthButtons(false);
+                setStaffAuthGate(true);
             }
         };
 
@@ -327,6 +351,12 @@ let db = null;
 
         async function handleFormSubmit(event) {
             event.preventDefault();
+
+            if (!appInitialized || !cloudSession) {
+                showToast('Sign in with an assigned Staff account before saving records.', 'error');
+                setStaffAuthGate(true);
+                return;
+            }
 
             if (!db) {
                 if (SQL) {

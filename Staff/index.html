@@ -7,7 +7,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <title>Store ni Yuhan Staff - Branch SOA & Audit System</title>
     
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cdnjs.cloudflare.com https://*.supabase.co wss://*.supabase.co; worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -27,6 +27,16 @@
 
     
     <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 no-print"></div>
+
+    <section id="staff-auth-gate" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/95 p-6 text-center" role="dialog" aria-modal="true" aria-labelledby="staff-auth-title">
+        <div class="glass-panel max-w-md rounded-3xl border border-slate-800 p-8 shadow-2xl">
+            <h2 id="staff-auth-title" class="text-xl font-extrabold text-white">Staff sign-in required</h2>
+            <p class="mt-3 text-sm text-slate-300">Sign in with your assigned Staff account to open the branch database.</p>
+            <button type="button" onclick="loginStaff()" class="mt-6 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400">
+                <i class="fa-solid fa-right-to-bracket mr-2"></i>Log in to Staff
+            </button>
+        </div>
+    </section>
 
     
     <aside class="w-full md:w-72 bg-slate-950/85 backdrop-blur-xl border-r border-slate-800/80 flex flex-col justify-between shrink-0 no-print z-20">

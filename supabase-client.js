@@ -143,7 +143,7 @@
         if (error) throw error;
     }
 
-    function subscribeToChanges(onChange, onStatus) {
+    function subscribeToChanges(onChange, onStatus, onBranchesChange) {
         return client
             .channel('sny-admin-live-updates')
             .on('postgres_changes', {

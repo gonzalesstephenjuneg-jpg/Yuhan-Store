@@ -1,0 +1,67 @@
+const CACHE_NAME = 'store-ni-yuhan-staff-v5';
+const CACHE_PREFIX = 'store-ni-yuhan-staff-';
+const LEGACY_CACHE_NAMES = new Set(['store-ni-yuhan-v3']);
+const APP_FILES = [
+    './index.html',
+    './styles.css',
+    './tailwind-config.js',
+    './app.js',
+    './manifest.webmanifest',
+    './icons/icon-192.png',
+    './icons/icon-512.png'
+];
+const STATIC_CDN_HOSTS = new Set([
+    'cdn.tailwindcss.com',
+    'cdnjs.cloudflare.com',
+    'cdn.jsdelivr.net',
+    'fonts.googleapis.com',
+    'fonts.gstatic.com'
+]);
+
+function isCacheableExternalRequest(request, url) {
+    if (!STATIC_CDN_HOSTS.has(url.hostname)) return false;
+    return ['script', 'style', 'font'].includes(request.destination)
+        || (url.hostname === 'cdnjs.cloudflare.com' && url.pathname.endsWith('/sql-wasm.wasm'));
+}
+
+self.addEventListener('install', event => {
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then(cache => cache.addAll(APP_FILES))
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('activate', event => {
+    event.waitUntil(
+        caches.keys()
+            .then(keys => Promise.all(keys
+                .filter(key => key !== CACHE_NAME && (key.startsWith(CACHE_PREFIX) || LEGACY_CACHE_NAMES.has(key)))
+                .map(key => caches.delete(key))))
+            .then(() => self.clients.claim())
+    );
+});
+
+self.addEventListener('fetch', event => {
+    if (event.request.method !== 'GET') return;
+
+    const requestUrl = new URL(event.request.url);
+    if (requestUrl.origin !== self.location.origin && !isCacheableExternalRequest(event.request, requestUrl)) return;
+
+    event.respondWith((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cacheKey = event.request.mode === 'navigate' ? './index.html' : event.request;
+        const cached = await cache.match(cacheKey);
+        if (cached && event.request.mode !== 'navigate') return cached;
+
+        try {
+            const response = await fetch(event.request);
+            if (!response.ok && response.type !== 'opaque') return response;
+            await cache.put(cacheKey, response.clone());
+            return response;
+        } catch (error) {
+            if (cached) return cached;
+            throw error;
+        }
+    })());
+});

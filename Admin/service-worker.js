@@ -1,4 +1,4 @@
-const CACHE_NAME = 'store-ni-yuhan-admin-v6';
+const CACHE_NAME = 'store-ni-yuhan-admin-v7';
 const CACHE_PREFIX = 'store-ni-yuhan-admin-';
 const APP_SHELL_URL = './store_ni_yuhan_main_branch_soa_system.html';
 const APP_FILES = [

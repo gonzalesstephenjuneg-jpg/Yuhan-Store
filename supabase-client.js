@@ -133,6 +133,17 @@
         if (error) throw error;
     }
 
+    async function importSQLiteBranch(branchId, customers, ledger, commit) {
+        const { data, error } = await client.rpc('sny_import_sqlite_branch', {
+            p_branch_id: branchId,
+            p_customers: customers,
+            p_ledger: ledger,
+            p_commit: commit
+        });
+        if (error) throw error;
+        return data;
+    }
+
     async function deleteCustomer(branchId, customerId) {
         let query = client
             .from('sny_customers')
@@ -198,6 +209,7 @@
         getBranches,
         getCustomers,
         saveCustomer,
+        importSQLiteBranch,
         deleteCustomer,
         subscribeToChanges
     };

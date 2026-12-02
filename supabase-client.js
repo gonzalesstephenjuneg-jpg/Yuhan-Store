@@ -140,6 +140,9 @@
             p_ledger: ledger,
             p_commit: commit
         });
+        if (error && error.code === 'PGRST202') {
+            throw new Error('The SQLite import RPC is not installed. Run Staff/supabase-import-migration.sql in the Supabase SQL Editor.');
+        }
         if (error) throw error;
         return data;
     }

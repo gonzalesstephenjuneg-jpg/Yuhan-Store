@@ -146,49 +146,13 @@
 
             
             <section id="tab-consolidate-data" class="tab-content hidden space-y-6">
-                <div class="glass-panel p-6 md:p-8 rounded-3xl border border-emerald-500/30 shadow-2xl space-y-5 max-w-4xl mx-auto bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-                    <div class="border-b border-slate-800 pb-4">
-                        <h3 class="text-xl font-extrabold text-emerald-300 flex items-center gap-3">
-                            <i class="fa-solid fa-shield-halved text-emerald-400"></i> Import SQLite to a Shared Branch
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-2">Preview and import records into Supabase. Existing customer IDs are never overwritten; any collision blocks the entire import.</p>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="cloud-import-branch" class="block text-xs font-bold text-slate-300 mb-1">Target branch</label>
-                            <select id="cloud-import-branch" onchange="invalidateCloudImportPreview()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-400"></select>
-                        </div>
-                        <div>
-                            <label for="cloud-import-file" class="block text-xs font-bold text-slate-300 mb-1">SQLite database</label>
-                            <input type="file" id="cloud-import-file" accept=".db,.sqlite,.sqlite3" onchange="handleCloudImportFileSelection(event)" class="w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:font-bold file:text-slate-100 hover:file:bg-slate-700">
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <button id="cloud-import-preview-button" onclick="previewCloudImport()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold transition">
-                            <i class="fa-solid fa-magnifying-glass mr-2"></i>Preview Import
-                        </button>
-                        <button id="cloud-import-confirm-button" onclick="confirmCloudImport()" class="hidden px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-sm font-extrabold transition">
-                            <i class="fa-solid fa-cloud-arrow-up mr-2"></i>Import to Supabase
-                        </button>
-                    </div>
-
-                    <div id="cloud-import-preview" role="status" aria-live="polite" class="hidden p-4 bg-slate-950 rounded-2xl border border-slate-800 text-sm text-slate-200 whitespace-pre-line"></div>
-                    <label class="flex items-start gap-2 text-xs text-slate-300">
-                        <input type="checkbox" id="cloud-import-backup-confirm" onchange="updateCloudImportCommitButton()" class="mt-0.5 accent-emerald-500">
-                        <span>I have taken a current Supabase backup and reviewed the preview before importing.</span>
-                    </label>
-                    <p class="text-[11px] text-amber-300">Before importing, take a Supabase backup. First-time setup requires running <code>Staff/supabase-import-migration.sql</code> in the Supabase SQL Editor.</p>
-                </div>
-
                 <div class="glass-panel p-6 md:p-8 rounded-3xl border border-cyan-500/30 shadow-2xl space-y-6 max-w-4xl mx-auto bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
                     <div class="flex items-center justify-between border-b border-slate-800 pb-5">
                         <div>
                             <h3 class="text-xl font-extrabold text-cyan-300 flex items-center gap-3">
-                                <i class="fa-solid fa-object-group text-cyan-400"></i> Local Browser-Only Consolidation (Legacy)
+                                <i class="fa-solid fa-cloud-arrow-up text-cyan-400"></i> Branch File Consolidation
                             </h3>
-                            <p class="text-xs text-amber-300 mt-1">This legacy tool only changes this browser's local database; it does not upload to Supabase. Use the secure import above for shared branch data.</p>
+                            <p class="text-xs text-amber-300 mt-1">SQLite imports upload to Supabase automatically and update this browser's local database. JSON imports remain local-only.</p>
                         </div>
                         <span class="px-3 py-1 bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold rounded-full">
                             Batch Consolidation
@@ -226,12 +190,13 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-300 mb-1">Conflict Resolution Strategy</label>
                             <select id="import-conflict-strategy" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-cyan-400">
-                                <option value="MERGE_RETAIN">Merge Records (Generate Branch Unique ID on Collision)</option>
-                                <option value="OVERWRITE">Replace Existing Accounts with Same Customer ID</option>
+                                <option value="MERGE_RETAIN">Merge Locally (Prefix IDs with Branch)</option>
+                                <option value="OVERWRITE">Replace Existing Local Accounts with Same Customer ID</option>
                             </select>
-                            <p class="text-[10px] text-slate-400 mt-1">Merge strategy guarantees no loss of existing ledger records.</p>
+                            <p class="text-[10px] text-slate-400 mt-1">This setting affects the local copy only. Supabase never overwrites IDs; any ID conflict blocks that SQLite file.</p>
                         </div>
                     </div>
+                    <p class="text-[11px] text-amber-300">Sign in as an admin. For first-time setup, run <code>Staff/supabase-import-migration.sql</code> in the Supabase SQL Editor.</p>
 
                     
                     <div id="import-log-container" class="hidden space-y-3 p-4 bg-slate-950 rounded-2xl border border-slate-800 text-xs font-mono">

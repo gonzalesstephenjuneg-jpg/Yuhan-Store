@@ -5,8 +5,6 @@ let db = null;
         let cloudSession = null;
         let realtimeRefreshTimeout = null;
         let deferredAdminInstallPrompt = null;
-        let selectedCloudImportFile = null;
-        let pendingCloudImport = null;
 
         function setAdminAuthButtons(isAuthenticated) {
             document.getElementById('admin-login-button').classList.toggle('hidden', isAuthenticated);
@@ -72,9 +70,6 @@ let db = null;
         function populateBranchControls() {
             const allBranchesOption = { value: 'ALL', label: 'All Branches' };
             populateBranchSelect('cust-branch', [], getBranchDisplayName);
-            populateBranchSelect('cloud-import-branch', [
-                { value: '', label: 'Select a target branch' }
-            ], getBranchDisplayName);
             populateBranchSelect('default-import-branch-tag', [
                 { value: 'AUTO', label: 'Auto-Detect from Filename / Customer Address' }
             ], name => `Force Tag as ${getBranchDisplayName(name)}`);
@@ -334,253 +329,6 @@ let db = null;
             return 'Main Branch';
         }
 
-        function handleCloudImportFileSelection(event) {
-            selectedCloudImportFile = event.target.files && event.target.files[0] || null;
-            invalidateCloudImportPreview();
-        }
-
-        function invalidateCloudImportPreview() {
-            pendingCloudImport = null;
-            document.getElementById('cloud-import-backup-confirm').checked = false;
-            document.getElementById('cloud-import-confirm-button').classList.add('hidden');
-            const preview = document.getElementById('cloud-import-preview');
-            preview.classList.add('hidden');
-            preview.textContent = '';
-        }
-
-        function updateCloudImportCommitButton() {
-            const confirmButton = document.getElementById('cloud-import-confirm-button');
-            const backupConfirmed = document.getElementById('cloud-import-backup-confirm').checked;
-            confirmButton.classList.toggle('hidden', !pendingCloudImport || !backupConfirmed);
-        }
-
-        function readSQLiteRows(database, tableName) {
-            const statement = database.prepare(`SELECT * FROM "${tableName}"`);
-            const rows = [];
-            try {
-                while (statement.step()) rows.push(statement.getAsObject());
-            } finally {
-                statement.free();
-            }
-            return rows;
-        }
-
-        function cloudImportText(value) {
-            return value === undefined || value === null ? null : String(value);
-        }
-
-        function cloudImportNumber(value, fieldName) {
-            if (value === undefined || value === null || value === '') return 0;
-            const number = Number(value);
-            if (!Number.isFinite(number)) throw new Error(`Invalid numeric value in ${fieldName}.`);
-            return number;
-        }
-
-        function parseSQLiteImport(database) {
-            const integrityStatement = database.prepare('PRAGMA integrity_check');
-            let integrity;
-            try {
-                integrity = integrityStatement.step() ? integrityStatement.getAsObject().integrity_check : '';
-            } finally {
-                integrityStatement.free();
-            }
-            if (integrity !== 'ok') throw new Error('SQLite integrity check failed.');
-
-            const tableStatement = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'");
-            const tables = new Set();
-            try {
-                while (tableStatement.step()) tables.add(tableStatement.getAsObject().name);
-            } finally {
-                tableStatement.free();
-            }
-            if (!tables.has('customers') || !tables.has('ledger_entries')) {
-                throw new Error('The SQLite file must contain customers and ledger_entries tables.');
-            }
-
-            const sourceCustomers = readSQLiteRows(database, 'customers');
-            const sourceLedger = readSQLiteRows(database, 'ledger_entries');
-            if (!sourceCustomers.length) throw new Error('The SQLite file has no customers to import.');
-
-            const customerIds = new Set();
-            if (sourceCustomers.length > 10000 || sourceLedger.length > 50000) {
-                throw new Error('The SQLite file exceeds the 10,000-customer or 50,000-ledger-entry safety limit.');
-            }
-            const importCustomers = sourceCustomers.map((row, index) => {
-                const id = cloudImportText(row.id);
-                if (!id || !id.trim()) throw new Error(`Customer row ${index + 1} has no ID.`);
-                if (customerIds.has(id)) throw new Error(`Duplicate customer ID in source file: ${id}`);
-                customerIds.add(id);
-                const paymentMethod = cloudImportText(row.payment_method);
-                const name = cloudImportText(row.name);
-                if (!paymentMethod || !paymentMethod.trim() || !name || !name.trim()) {
-                    throw new Error(`Customer ${id} is missing a name or payment method.`);
-                }
-                return {
-                    id,
-                    payment_method: paymentMethod,
-                    name,
-                    date: cloudImportText(row.date),
-                    address: cloudImportText(row.address),
-                    phone: cloudImportText(row.phone),
-                    unit: cloudImportText(row.unit),
-                    model: cloudImportText(row.model),
-                    cod: cloudImportNumber(row.cod, `customer ${id} COD`),
-                    gross_amount: cloudImportNumber(row.gross_amount, `customer ${id} gross amount`),
-                    term: cloudImportText(row.term),
-                    due_date: cloudImportText(row.due_date)
-                };
-            });
-
-            const importLedger = sourceLedger.map((row, index) => {
-                const customerId = cloudImportText(row.customer_id);
-                if (!customerId || !customerIds.has(customerId)) {
-                    throw new Error(`Ledger row ${index + 1} refers to a missing customer.`);
-                }
-                return {
-                    customer_id: customerId,
-                    payment_date: cloudImportText(row.payment_date),
-                    or_number: cloudImportText(row.or_number) || '',
-                    amount: cloudImportText(row.amount),
-                    credit: cloudImportText(row.credit),
-                    balance: cloudImportNumber(row.balance, `ledger row ${index + 1} balance`)
-                };
-            });
-
-            const payloadSize = new TextEncoder().encode(JSON.stringify({
-                customers: importCustomers,
-                ledger: importLedger
-            })).length;
-            if (payloadSize > 8 * 1024 * 1024) throw new Error('The import payload exceeds the 8 MB safety limit.');
-            return { customers: importCustomers, ledger: importLedger };
-        }
-
-        function showCloudImportPreview(message) {
-            const preview = document.getElementById('cloud-import-preview');
-            preview.textContent = message;
-            preview.classList.remove('hidden');
-        }
-
-        async function previewCloudImport() {
-            const previewButton = document.getElementById('cloud-import-preview-button');
-            const confirmButton = document.getElementById('cloud-import-confirm-button');
-            const branchId = document.getElementById('cloud-import-branch').value;
-            document.getElementById('cloud-import-backup-confirm').checked = false;
-            confirmButton.classList.add('hidden');
-            pendingCloudImport = null;
-
-            if (!cloudSession || !selectedCloudImportFile) {
-                showCloudImportPreview('Sign in as an admin and select a SQLite database.');
-                return;
-            }
-            const branch = cloudSession.branches.find(item => item.id === branchId);
-            if (!branch) {
-                showCloudImportPreview('Select a valid target branch.');
-                return;
-            }
-
-            previewButton.disabled = true;
-            try {
-                if (selectedCloudImportFile.size > 20 * 1024 * 1024) {
-                    throw new Error('SQLite file exceeds the 20 MB safety limit.');
-                }
-                const database = new SQL.Database(new Uint8Array(await selectedCloudImportFile.arrayBuffer()));
-                let data;
-                try {
-                    data = parseSQLiteImport(database);
-                } finally {
-                    database.close();
-                }
-                const result = await window.SNYCloud.importSQLiteBranch(
-                    branch.id, data.customers, data.ledger, false
-                );
-                if (!result || typeof result !== 'object') throw new Error('The import preview returned an invalid response.');
-                if (!result.ready) {
-                    const conflicts = Array.isArray(result.conflict_ids) ? result.conflict_ids : [];
-                    const shownConflicts = conflicts.slice(0, 20).join(', ');
-                    const extra = conflicts.length > 20 ? ` (and ${conflicts.length - 20} more)` : '';
-                    showCloudImportPreview(
-                        `Import blocked: ${conflicts.length} customer ID(s) already exist. No records were written.\n` +
-                        `${shownConflicts}${extra}\nResolve these ID conflicts before trying again.`
-                    );
-                    return;
-                }
-                pendingCloudImport = {
-                    branch,
-                    fileName: selectedCloudImportFile.name,
-                    customers: data.customers,
-                    ledger: data.ledger
-                };
-                showCloudImportPreview(
-                    `Ready to import ${data.customers.length} customer(s) and ${data.ledger.length} ledger entr${data.ledger.length === 1 ? 'y' : 'ies'} to ${branch.name}.\n` +
-                    `No existing customer IDs conflict. Preview writes no data. Confirm your backup below to enable import.`
-                );
-                updateCloudImportCommitButton();
-            } catch (error) {
-                console.error('Could not preview SQLite cloud import:', error);
-                showCloudImportPreview(`Preview failed: ${error.message || 'Unknown error.'}`);
-            } finally {
-                previewButton.disabled = false;
-            }
-        }
-
-        async function confirmCloudImport() {
-            if (!cloudSession || !pendingCloudImport) return;
-            const confirmButton = document.getElementById('cloud-import-confirm-button');
-            if (!document.getElementById('cloud-import-backup-confirm').checked) {
-                showCloudImportPreview('Confirm that a current Supabase backup exists before importing.');
-                return;
-            }
-            const pending = pendingCloudImport;
-            const confirmed = window.confirm(
-                `Import ${pending.customers.length} customers and ${pending.ledger.length} ledger entries from ${pending.fileName} to ${pending.branch.name}?\n\n` +
-                'This inserts new records only. Existing records will not be overwritten.'
-            );
-            if (!confirmed) return;
-
-            confirmButton.disabled = true;
-            const previewButton = document.getElementById('cloud-import-preview-button');
-            const branchSelect = document.getElementById('cloud-import-branch');
-            const fileInput = document.getElementById('cloud-import-file');
-            previewButton.disabled = true;
-            branchSelect.disabled = true;
-            fileInput.disabled = true;
-            try {
-                const result = await window.SNYCloud.importSQLiteBranch(
-                    pending.branch.id, pending.customers, pending.ledger, true
-                );
-                if (!result || result.ready !== true || result.imported !== true) {
-                    const conflicts = result && Array.isArray(result.conflict_ids) ? result.conflict_ids : [];
-                    if (conflicts.length) {
-                        pendingCloudImport = null;
-                        confirmButton.classList.add('hidden');
-                        showCloudImportPreview(`Import blocked: ${conflicts.length} customer ID(s) appeared after preview. No records were written.\n${conflicts.slice(0, 20).join(', ')}`);
-                        return;
-                    }
-                    throw new Error('The database did not confirm the import.');
-                }
-                pendingCloudImport = null;
-                selectedCloudImportFile = null;
-                document.getElementById('cloud-import-backup-confirm').checked = false;
-                document.getElementById('cloud-import-file').value = '';
-                confirmButton.classList.add('hidden');
-                showCloudImportPreview(
-                    `Import complete: ${result.customer_count} customer(s) and ${result.ledger_count} ledger entr${result.ledger_count === 1 ? 'y' : 'ies'} added to ${pending.branch.name}.`
-                );
-                await loadCustomersFromSQLite();
-                showToast(`Imported ${result.customer_count} customers to ${pending.branch.name}.`, 'success');
-            } catch (error) {
-                console.error('Could not import SQLite database to Supabase:', error);
-                showCloudImportPreview(`Import failed. No partial import was committed: ${error.message || 'Unknown error.'}`);
-                showToast(error.message || 'Could not import the SQLite database.', 'error');
-            } finally {
-                confirmButton.disabled = false;
-                previewButton.disabled = false;
-                branchSelect.disabled = false;
-                fileInput.disabled = false;
-            }
-        }
-
-        
         async function handleFormSubmit(event) {
             event.preventDefault();
 
@@ -678,6 +426,8 @@ let db = null;
             logStatus.innerText = `Consolidating ${files.length} branch file(s)...`;
 
             let totalImported = 0;
+            let totalUploaded = 0;
+            let failedFiles = 0;
             const defaultTag = document.getElementById('default-import-branch-tag').value;
             const strategy = document.getElementById('import-conflict-strategy').value;
 
@@ -691,15 +441,17 @@ let db = null;
                     if (file.name.endsWith('.db') || file.name.endsWith('.sqlite') || file.name.endsWith('.sqlite3')) {
                         const importedCount = await processSQLiteBranchFile(file, inferredBranch, strategy);
                         totalImported += importedCount;
-                        appendImportLog(`  ✓ Merged ${importedCount} record(s) from SQLite database.`, 'text-emerald-400');
+                        totalUploaded += importedCount;
+                        appendImportLog(`  ✓ Merged and uploaded ${importedCount} record(s) to Supabase.`, 'text-emerald-400');
                     } else if (file.name.endsWith('.json')) {
                         const importedCount = await processJSONBranchFile(file, inferredBranch, strategy);
                         totalImported += importedCount;
-                        appendImportLog(`  ✓ Merged ${importedCount} record(s) from JSON dataset.`, 'text-emerald-400');
+                        appendImportLog(`  ✓ Merged ${importedCount} record(s) locally from JSON.`, 'text-emerald-400');
                     } else {
                         appendImportLog(`  ! Skipped unsupported format for ${file.name}.`, 'text-amber-400');
                     }
                 } catch (err) {
+                    failedFiles++;
                     console.error("Branch import error:", err);
                     appendImportLog(`  ✗ Failed to process ${file.name}: ${err.message}`, 'text-rose-400');
                 }
@@ -707,64 +459,161 @@ let db = null;
 
             persistSQLiteLocally();
             loadCustomersFromSQLite();
-            logStatus.innerText = `Consolidation Complete! Total merged: ${totalImported} account(s).`;
-            showToast(`Successfully consolidated ${totalImported} accounts from branch files!`, 'success');
+            logStatus.innerText = `Finished: ${totalImported} local record(s), ${totalUploaded} SQLite record(s) uploaded, ${failedFiles} failed file(s).`;
+            if (failedFiles) {
+                showToast(`Consolidated ${totalImported} record(s); ${failedFiles} file(s) failed. Check the import log.`, 'error');
+            } else {
+                showToast(`Consolidated ${totalImported} record(s); uploaded ${totalUploaded} SQLite record(s) to Supabase.`, 'success');
+            }
         }
 
         function processSQLiteBranchFile(file, defaultBranch, strategy) {
             return new Promise((resolve, reject) => {
+                if (file.size > 20 * 1024 * 1024) {
+                    reject(new Error('SQLite file exceeds the 20 MB safety limit.'));
+                    return;
+                }
                 const reader = new FileReader();
-                reader.onload = function() {
+                reader.onload = async function() {
+                    let tempDb;
+                    let localTransactionOpen = false;
                     try {
                         const uInt8Array = new Uint8Array(reader.result);
-                        const tempDb = new SQL.Database(uInt8Array);
-                        let count = 0;
-
+                        tempDb = new SQL.Database(uInt8Array);
+                        const records = [];
                         const custStmt = tempDb.prepare("SELECT * FROM customers");
-                        while (custStmt.step()) {
-                            const c = custStmt.getAsObject();
-                            const branch = defaultBranch !== 'AUTO' ? defaultBranch : (c.branch || detectBranchFromAddress(c.address, file.name));
-                            
-                            let targetId = c.id;
-                            if (strategy === 'MERGE_RETAIN') {
-                                targetId = `${branch.substring(0,3).toLowerCase()}_${c.id}`;
+                        try {
+                            while (custStmt.step()) {
+                                const customer = custStmt.getAsObject();
+                                if (customer.id === undefined || customer.id === null || String(customer.id).trim() === '') {
+                                    throw new Error('SQLite file contains a customer without an ID.');
+                                }
+                                const branch = defaultBranch !== 'AUTO'
+                                    ? defaultBranch
+                                    : (customer.branch || detectBranchFromAddress(customer.address, file.name));
+                                const id = strategy === 'MERGE_RETAIN'
+                                    ? `${branch.substring(0, 3).toLowerCase()}_${customer.id}`
+                                    : String(customer.id);
+                                const ledger = [];
+                                const ledgerStmt = tempDb.prepare('SELECT * FROM ledger_entries WHERE customer_id = ?');
+                                try {
+                                    ledgerStmt.bind([customer.id]);
+                                    while (ledgerStmt.step()) ledger.push(ledgerStmt.getAsObject());
+                                } finally {
+                                    ledgerStmt.free();
+                                }
+                                records.push({ customer, branch, id, ledger });
                             }
+                        } finally {
+                            custStmt.free();
+                        }
 
+                        if (!records.length) throw new Error('SQLite file has no customer records to import.');
+                        const branchNames = [...new Set(records.map(record => record.branch))];
+                        if (branchNames.length !== 1) {
+                            throw new Error('A SQLite file must map to exactly one Supabase branch. Import separate branch files individually.');
+                        }
+                        const targetBranch = cloudSession.branches.find(branch => branch.name === branchNames[0]);
+                        if (!targetBranch) {
+                            throw new Error(`Supabase does not have a "${branchNames[0]}" branch. Add that branch before importing.`);
+                        }
+
+                        const cloudCustomers = records.map(({ customer, id }) => ({
+                            id,
+                            payment_method: customer.payment_method || '6months',
+                            name: customer.name,
+                            date: customer.date,
+                            address: customer.address,
+                            phone: customer.phone,
+                            unit: customer.unit,
+                            model: customer.model,
+                            cod: sqliteImportNumber(customer.cod, `customer ${id} COD`),
+                            gross_amount: sqliteImportNumber(customer.gross_amount, `customer ${id} gross amount`),
+                            term: customer.term,
+                            due_date: customer.due_date
+                        }));
+                        const cloudLedger = records.flatMap(({ id, ledger }) => ledger.map(entry => ({
+                            customer_id: id,
+                            payment_date: entry.payment_date,
+                            or_number: entry.or_number || '',
+                            amount: entry.amount === null || entry.amount === undefined ? null : String(entry.amount),
+                            credit: entry.credit === null || entry.credit === undefined ? null : String(entry.credit),
+                            balance: sqliteImportNumber(entry.balance, `ledger entry for customer ${id} balance`)
+                        })));
+                        const payloadSize = new TextEncoder().encode(JSON.stringify({
+                            customers: cloudCustomers,
+                            ledger: cloudLedger
+                        })).length;
+                        if (payloadSize > 8 * 1024 * 1024) {
+                            throw new Error('SQLite import payload exceeds the 8 MB safety limit.');
+                        }
+
+                        const preview = await window.SNYCloud.importSQLiteBranch(
+                            targetBranch.id, cloudCustomers, cloudLedger, false
+                        );
+                        if (!preview || preview.ready !== true) {
+                            const conflicts = preview && Array.isArray(preview.conflict_ids) ? preview.conflict_ids : [];
+                            const shown = conflicts.slice(0, 20).join(', ');
+                            const extra = conflicts.length > 20 ? ` (and ${conflicts.length - 20} more)` : '';
+                            throw new Error(conflicts.length
+                                ? `Supabase already has ${conflicts.length} customer ID(s); no records were uploaded: ${shown}${extra}.`
+                                : 'Supabase could not validate the import. No local or cloud records were changed.');
+                        }
+
+                        db.run('BEGIN TRANSACTION');
+                        localTransactionOpen = true;
+                        records.forEach(({ customer, branch, id, ledger }) => {
                             db.run(`
-                                INSERT OR REPLACE INTO customers 
+                                INSERT OR REPLACE INTO customers
                                 (id, branch, payment_method, name, date, address, phone, unit, model, cod, gross_amount, term, due_date)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            `, [targetId, branch, c.payment_method || '6months', c.name, c.date, c.address, c.phone, c.unit, c.model, c.cod, c.gross_amount, c.term, c.due_date]);
+                            `, [id, branch, customer.payment_method || '6months', customer.name, customer.date, customer.address, customer.phone, customer.unit, customer.model, customer.cod, customer.gross_amount, customer.term, customer.due_date]);
 
-                            
-                            try {
-                                const ledgerStmt = tempDb.prepare("SELECT * FROM ledger_entries WHERE customer_id = ?");
-                                ledgerStmt.bind([c.id]);
-                                
-                                db.run("DELETE FROM ledger_entries WHERE customer_id = ?", [targetId]);
-                                while (ledgerStmt.step()) {
-                                    const l = ledgerStmt.getAsObject();
-                                    db.run(`
-                                        INSERT INTO ledger_entries (customer_id, payment_date, or_number, amount, credit, balance)
-                                        VALUES (?, ?, ?, ?, ?, ?)
-                                    `, [targetId, l.payment_date, l.or_number || '', l.amount, l.credit, l.balance]);
-                                }
-                                ledgerStmt.free();
-                            } catch (le) {
-                                console.warn("Ledger query warning:", le);
-                            }
+                            db.run('DELETE FROM ledger_entries WHERE customer_id = ?', [id]);
+                            ledger.forEach(entry => {
+                                db.run(`
+                                    INSERT INTO ledger_entries (customer_id, payment_date, or_number, amount, credit, balance)
+                                    VALUES (?, ?, ?, ?, ?, ?)
+                                `, [id, entry.payment_date, entry.or_number || '', entry.amount, entry.credit, entry.balance]);
+                            });
+                        });
 
-                            count++;
+                        const imported = await window.SNYCloud.importSQLiteBranch(
+                            targetBranch.id, cloudCustomers, cloudLedger, true
+                        );
+                        if (!imported || imported.ready !== true || imported.imported !== true) {
+                            const conflicts = imported && Array.isArray(imported.conflict_ids) ? imported.conflict_ids : [];
+                            const shown = conflicts.slice(0, 20).join(', ');
+                            throw new Error(conflicts.length
+                                ? `Supabase customer ID conflict appeared during upload; no cloud records were written: ${shown}.`
+                                : 'Supabase did not confirm the upload; no local changes were saved.');
                         }
-                        custStmt.free();
-                        resolve(count);
+                        db.run('COMMIT');
+                        localTransactionOpen = false;
+                        resolve(records.length);
                     } catch (err) {
+                        if (localTransactionOpen) {
+                            try {
+                                db.run('ROLLBACK');
+                            } catch (rollbackError) {
+                                console.error('Could not roll back local SQLite import:', rollbackError);
+                            }
+                        }
                         reject(err);
+                    } finally {
+                        if (tempDb) tempDb.close();
                     }
                 };
                 reader.onerror = () => reject(new Error('File reading failed.'));
                 reader.readAsArrayBuffer(file);
             });
+        }
+
+        function sqliteImportNumber(value, fieldName) {
+            if (value === undefined || value === null || value === '') return 0;
+            const number = Number(value);
+            if (!Number.isFinite(number)) throw new Error(`Invalid numeric value in ${fieldName}.`);
+            return number;
         }
 
         function processJSONBranchFile(file, defaultBranch, strategy) {

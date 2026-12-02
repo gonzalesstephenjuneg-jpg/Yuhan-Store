@@ -488,6 +488,28 @@
     </main>
 
     
+    <dialog id="admin-login-dialog" aria-labelledby="admin-login-title" class="w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-700 bg-slate-950 p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/80">
+        <form onsubmit="submitAdminLogin(event)" class="space-y-4 p-6">
+            <div>
+                <h2 id="admin-login-title" class="text-xl font-extrabold text-white">Admin sign in</h2>
+                <p class="mt-1 text-sm text-slate-400">Use your Supabase admin account to continue.</p>
+            </div>
+            <label class="block text-sm font-semibold text-slate-300">
+                Email
+                <input id="admin-login-email" type="email" autocomplete="username" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100 focus:border-cyan-400 focus:outline-none">
+            </label>
+            <label class="block text-sm font-semibold text-slate-300">
+                Password
+                <input id="admin-login-password" type="password" autocomplete="current-password" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100 focus:border-cyan-400 focus:outline-none">
+            </label>
+            <p id="admin-login-error" role="alert" class="hidden text-sm text-rose-300"></p>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeAdminLogin()" class="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700">Cancel</button>
+                <button id="admin-login-submit" type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">Sign in</button>
+            </div>
+        </form>
+    </dialog>
+
     <div id="custom-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
         <div class="glass-panel max-w-md w-full p-6 rounded-3xl border border-slate-800 shadow-2xl space-y-4">
             <h3 id="modal-title" class="text-lg font-bold text-white flex items-center gap-2">

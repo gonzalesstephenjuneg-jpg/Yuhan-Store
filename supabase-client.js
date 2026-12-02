@@ -10,11 +10,13 @@
         return;
     }
 
+    const appRole = /\/Staff\//i.test(window.location.pathname) ? 'staff' : 'admin';
     const client = window.supabase.createClient(url, anonKey, {
         auth: {
             persistSession: true,
             autoRefreshToken: true,
-            detectSessionInUrl: false
+            detectSessionInUrl: false,
+            storageKey: `sny-${appRole}-auth`
         }
     });
 
@@ -24,20 +26,27 @@
         return Boolean(sessionResult.data.session);
     }
 
-    async function signInIfNeeded() {
-        const sessionResult = await client.auth.getSession();
-        if (sessionResult.error) throw sessionResult.error;
-        if (sessionResult.data.session) return sessionResult.data.session;
-
-        const email = window.prompt('Supabase account email:');
-        if (!email) throw new Error('Sign-in is required.');
-
-        const password = window.prompt('Supabase account password:');
-        if (!password) throw new Error('Sign-in is required.');
-
-        const result = await client.auth.signInWithPassword({ email: email.trim(), password });
+    async function signIn(email, password) {
+        const result = await client.auth.signInWithPassword({
+            email: email.trim(),
+            password
+        });
         if (result.error) throw result.error;
         return result.data.session;
+    }
+
+    async function fetchAllPages(createQuery) {
+        const pageSize = 500;
+        const rows = [];
+
+        for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await createQuery().range(offset, offset + pageSize - 1);
+            if (error) throw error;
+
+            const page = data || [];
+            rows.push(...page);
+            if (page.length < pageSize) return rows;
+        }
     }
 
     async function getProfile() {
@@ -59,28 +68,29 @@
     }
 
     async function getCustomers(branchId) {
-        let query = client
-            .from('sny_customers')
-            .select('id, branch_id, payment_method, name, date, address, phone, unit, model, cod, gross_amount, term, due_date');
-        if (branchId) query = query.eq('branch_id', branchId);
-
-        const { data: customerRows, error } = await query.order('name');
-        if (error) throw error;
+        const customerRows = await fetchAllPages(() => {
+            let query = client
+                .from('sny_customers')
+                .select('id, branch_id, payment_method, name, date, address, phone, unit, model, cod, gross_amount, term, due_date');
+            if (branchId) query = query.eq('branch_id', branchId);
+            return query.order('name').order('id');
+        });
 
         const ids = (customerRows || []).map(row => row.id);
         let ledgerRows = [];
-        if (ids.length) {
-            let ledgerQuery = client
-                .from('sny_ledger_entries')
-                .select('customer_id, payment_date, or_number, amount, credit, balance');
-            if (branchId) ledgerQuery = ledgerQuery.eq('branch_id', branchId);
-            ledgerQuery = ledgerQuery.in('customer_id', ids);
-            const ledgerResult = await ledgerQuery.order('id');
-            if (ledgerResult.error) throw ledgerResult.error;
-            ledgerRows = ledgerResult.data || [];
+        for (let offset = 0; offset < ids.length; offset += 500) {
+            const customerIds = ids.slice(offset, offset + 500);
+            const pageRows = await fetchAllPages(() => {
+                let query = client
+                    .from('sny_ledger_entries')
+                    .select('customer_id, payment_date, or_number, amount, credit, balance');
+                if (branchId) query = query.eq('branch_id', branchId);
+                return query.in('customer_id', customerIds).order('id');
+            });
+            ledgerRows.push(...pageRows);
         }
 
-        const ledgersByCustomer = {};
+        const ledgersByCustomer = Object.create(null);
         ledgerRows.forEach(row => {
             if (!ledgersByCustomer[row.customer_id]) ledgersByCustomer[row.customer_id] = [];
             ledgersByCustomer[row.customer_id].push({
@@ -179,7 +189,10 @@
     }
 
     async function initialize(requiredRole) {
-        await signInIfNeeded();
+        const sessionResult = await client.auth.getSession();
+        if (sessionResult.error) throw sessionResult.error;
+        if (!sessionResult.data.session) throw new Error('Sign in is required.');
+
         const profile = await getProfile();
         if (requiredRole === 'admin' && profile.role !== 'admin') {
             throw new Error('This account does not have Admin access.');
@@ -199,7 +212,7 @@
         if (sessionResult.error) throw sessionResult.error;
         if (!sessionResult.data.session) return;
 
-        const { error } = await client.auth.signOut({ scope: 'global' });
+        const { error } = await client.auth.signOut({ scope: 'local' });
         if (error) throw error;
     }
 
@@ -207,6 +220,7 @@
         ready: true,
         client,
         hasSession,
+        signIn,
         initialize,
         signOut,
         getBranches,

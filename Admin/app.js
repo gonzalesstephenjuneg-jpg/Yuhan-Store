@@ -13,16 +13,36 @@ let db = null;
             document.getElementById('admin-logout-button').classList.toggle('flex', isAuthenticated);
         }
 
-        async function loginAdmin() {
+        function loginAdmin() {
+            document.getElementById('admin-login-dialog').showModal();
+            document.getElementById('admin-login-email').focus();
+        }
+
+        function closeAdminLogin() {
+            document.getElementById('admin-login-dialog').close();
+        }
+
+        async function submitAdminLogin(event) {
+            event.preventDefault();
+            const submitButton = document.getElementById('admin-login-submit');
+            const errorMessage = document.getElementById('admin-login-error');
+            errorMessage.classList.add('hidden');
+            submitButton.disabled = true;
+
             try {
-                await window.SNYCloud.signOut();
+                await window.SNYCloud.signIn(
+                    document.getElementById('admin-login-email').value,
+                    document.getElementById('admin-login-password').value
+                );
+                closeAdminLogin();
+                window.location.reload();
             } catch (error) {
-                console.error('Could not reset the Supabase session before login:', error);
-                showToast(error.message || 'Could not start login. Please try again.', 'error');
-                return;
+                console.error('Could not sign in to Supabase:', error);
+                errorMessage.textContent = error.message || 'Sign in failed. Check your email and password.';
+                errorMessage.classList.remove('hidden');
+            } finally {
+                submitButton.disabled = false;
             }
-            sessionStorage.setItem('sny_admin_login_requested', 'true');
-            window.location.reload();
         }
 
         async function logoutAdmin() {
@@ -30,7 +50,6 @@ let db = null;
             button.disabled = true;
             try {
                 await window.SNYCloud.signOut();
-                sessionStorage.removeItem('sny_admin_login_requested');
                 window.location.reload();
             } catch (error) {
                 console.error('Could not sign out of Supabase:', error);
@@ -178,11 +197,9 @@ let db = null;
         window.onload = async function() {
             document.getElementById('current-date-display').innerText = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
             setAdminAuthButtons(false);
-            const loginRequested = sessionStorage.getItem('sny_admin_login_requested') === 'true';
-            sessionStorage.removeItem('sny_admin_login_requested');
 
             try {
-                if (!loginRequested && !await window.SNYCloud.hasSession()) return;
+                if (!await window.SNYCloud.hasSession()) return;
                 cloudSession = await window.SNYCloud.initialize('admin');
                 setAdminAuthButtons(true);
                 populateBranchControls();

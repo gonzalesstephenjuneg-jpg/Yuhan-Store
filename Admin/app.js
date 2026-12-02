@@ -1186,6 +1186,7 @@ let db = null;
             const line = document.createElement('div');
             line.className = tone;
             line.textContent = message;
+            const logMessages = document.getElementById('import-log-messages');
             logMessages.appendChild(line);
         }
 

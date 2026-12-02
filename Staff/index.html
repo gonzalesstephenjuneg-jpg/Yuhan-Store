@@ -59,28 +59,6 @@
             </nav>
         </div>
 
-        
-        <div class="p-4 m-4 rounded-2xl glass-panel text-xs space-y-3 border border-slate-800/80 shadow-lg">
-            <div class="flex justify-between items-center text-slate-400">
-                <span class="font-semibold flex items-center gap-2 text-slate-300">
-                    <i class="fa-solid fa-database text-amber-400"></i> Data Management
-                </span>
-                <span id="sidebar-total-count" class="font-bold text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-500/20 font-mono">0 Account(s)</span>
-            </div>
-            <div class="space-y-2 pt-2 border-t border-slate-800">
-                
-                <button onclick="exportSQLiteDatabase()" class="w-full py-2.5 px-3 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white rounded-xl text-center font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20 transition-all active:scale-95">
-                    <i class="fa-solid fa-download"></i> Export Master Database (.db)
-                </button>
-
-                
-                <label class="w-full py-2.5 px-3 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-slate-950 rounded-xl text-center font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-amber-900/20 transition-all active:scale-95">
-                    <i class="fa-solid fa-object-group text-slate-950"></i> Combine / Merge Files
-                    <input type="file" id="sqlite-merge-input" onchange="mergeMultipleSQLiteDatabases(event)" accept=".db,.sqlite,.sqlite3" multiple class="hidden">
-                </label>
-                <p class="text-[10px] text-slate-400 text-center font-medium">Select exported database files from this or other branches to combine records.</p>
-            </div>
-        </div>
     </aside>
 
     

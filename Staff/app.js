@@ -98,8 +98,6 @@ let db = null;
             document.getElementById('branch-ledger-label').textContent = `Store ni Yuhan - ${branchLabel} Official Ledger Entry`;
             document.getElementById('cust-address').placeholder = `e.g. Poblacion, ${currentBranch}`;
             document.getElementById('search-address-input').placeholder = `Filter locations in ${currentBranch}...`;
-            document.querySelector('#sqlite-merge-input').parentElement.nextElementSibling.textContent =
-                'Select exported database files from this or other branches to combine records.';
         }
 
         function switchBranch(name) {
@@ -418,76 +416,6 @@ let db = null;
             });
         }
 
-        function exportSQLiteDatabase() {
-            if (!db) return;
-            const binaryArray = db.export();
-            const blob = new Blob([binaryArray], { type: 'application/x-sqlite3' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `store_ni_yuhan_${getBranchSlug(currentBranch)}_${new Date().toISOString().split('T')[0]}.db`;
-            a.click();
-            showToast('SQLite (.db) database file exported!', 'success');
-        }
-
-        async function mergeMultipleSQLiteDatabases(event) {
-            const files = Array.from(event.target.files);
-            if (!files || files.length === 0) return;
-
-            if (!db) {
-                db = new SQL.Database();
-                createTables();
-            }
-
-            let importedCount = 0;
-            let fileCount = files.length;
-            const importedIds = new Set();
-
-            for (const file of files) {
-                try {
-                    const arrayBuffer = await file.arrayBuffer();
-                    const tempDb = new SQL.Database(new Uint8Array(arrayBuffer));
-
-                    const custStmt = tempDb.prepare("SELECT * FROM customers");
-                    while (custStmt.step()) {
-                        const row = custStmt.getAsObject();
-
-                        db.run(`
-                            INSERT OR REPLACE INTO customers 
-                            (id, payment_method, name, date, address, phone, unit, model, cod, gross_amount, term, due_date)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        `, [row.id, row.payment_method, row.name, row.date, row.address, row.phone, row.unit, row.model, row.cod, row.gross_amount, row.term, row.due_date]);
-                        importedIds.add(row.id);
-
-                        const ledgerStmt = tempDb.prepare("SELECT * FROM ledger_entries WHERE customer_id = ?");
-                        ledgerStmt.bind([row.id]);
-                        
-                        db.run("DELETE FROM ledger_entries WHERE customer_id = ?", [row.id]);
-
-                        while (ledgerStmt.step()) {
-                            const lRow = ledgerStmt.getAsObject();
-                            db.run(`
-                                INSERT INTO ledger_entries (customer_id, payment_date, or_number, amount, credit, balance)
-                                VALUES (?, ?, ?, ?, ?, ?)
-                            `, [row.id, lRow.payment_date, lRow.or_number || '', lRow.amount, lRow.credit, lRow.balance]);
-                        }
-                        ledgerStmt.free();
-                        importedCount++;
-                    }
-                    custStmt.free();
-                    tempDb.close();
-                } catch (err) {
-                    console.error("Error reading file:", file.name, err);
-                    showToast(`Error reading file: ${file.name}`, 'error');
-                }
-            }
-
-            persistSQLiteLocally();
-            loadCustomersFromSQLite();
-            event.target.value = '';
-
-            showToast(`Merged ${fileCount} file(s)! Total accounts combined: ${importedCount}`, 'success');
-        }
-
         function calculateFinancialSummary() {
             let totalReceivables = 0;
             let totalCollectibles = 0;
@@ -516,7 +444,6 @@ let db = null;
             renderCustomerGrid();
             renderAddressDirectory();
             populateAuditAccountDropdown();
-            document.getElementById('sidebar-total-count').innerText = `${customers.length} Account(s)`;
             calculateFinancialSummary();
         }
 

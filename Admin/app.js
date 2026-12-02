@@ -322,10 +322,15 @@ let db = null;
 
         
         function detectBranchFromAddress(address = '', filename = '') {
-            const combined = (address + ' ' + filename).toLowerCase();
-            if (combined.includes('dumalag')) return 'Dumalag';
-            if (combined.includes('tapaz')) return 'Tapaz';
-            if (combined.includes('calinog')) return 'Calinog';
+            const filenameText = String(filename).toLowerCase();
+            if (filenameText.includes('dumalag')) return 'Dumalag';
+            if (filenameText.includes('tapaz')) return 'Tapaz';
+            if (filenameText.includes('calinog')) return 'Calinog';
+
+            const addressText = String(address).toLowerCase();
+            if (addressText.includes('dumalag')) return 'Dumalag';
+            if (addressText.includes('tapaz')) return 'Tapaz';
+            if (addressText.includes('calinog')) return 'Calinog';
             return 'Main Branch';
         }
 

@@ -2,7 +2,7 @@ services:
   - type: web
     name: store-ni-yuhan
     runtime: static
-    buildCommand: "npm ci && npm run build:css"
+    buildCommand: "npm ci && npm run build:css && npm run build:version"
     staticPublishPath: .
     autoDeploy: true
     headers:
@@ -15,3 +15,15 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(), microphone=(), geolocation=()
+      - path: /build-version.js
+        name: Cache-Control
+        value: no-store, max-age=0, must-revalidate
+      - path: /build-version.json
+        name: Cache-Control
+        value: no-store, max-age=0, must-revalidate
+      - path: /Staff/service-worker.js
+        name: Cache-Control
+        value: no-cache
+      - path: /Admin/service-worker.js
+        name: Cache-Control
+        value: no-cache

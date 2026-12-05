@@ -1249,9 +1249,11 @@ let db = null;
         });
         window.addEventListener('load', () => {
             if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./service-worker.js').catch(error => {
-                    console.error('Admin service worker registration failed:', error);
-                    showToast('Admin app installation and offline shell could not be enabled.', 'error');
-                });
+                navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+                    .then(registration => window.setAppUpdateRegistration(registration))
+                    .catch(error => {
+                        console.error('Admin service worker registration failed:', error);
+                        showToast('Admin app installation and offline shell could not be enabled.', 'error');
+                    });
             }
         });

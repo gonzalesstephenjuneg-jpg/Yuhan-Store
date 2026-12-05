@@ -2,7 +2,8 @@
   "name": "store-ni-yuhan",
   "private": true,
   "scripts": {
-    "build:css": "tailwindcss -i ./tailwind-input.css -o ./Admin/styles-tailwind.css --config ./Admin/tailwind.config.cjs --content ./Admin/**/*.html ./Admin/**/*.js --minify && tailwindcss -i ./tailwind-input.css -o ./Staff/styles-tailwind.css --config ./Staff/tailwind.config.cjs --content ./Staff/**/*.html ./Staff/**/*.js --minify"
+    "build:css": "tailwindcss -i ./tailwind-input.css -o ./Admin/styles-tailwind.css --config ./Admin/tailwind.config.cjs --content ./Admin/**/*.html ./Admin/**/*.js --minify && tailwindcss -i ./tailwind-input.css -o ./Staff/styles-tailwind.css --config ./Staff/tailwind.config.cjs --content ./Staff/**/*.html ./Staff/**/*.js --minify",
+    "build:version": "node scripts/generate-build-version.js"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"

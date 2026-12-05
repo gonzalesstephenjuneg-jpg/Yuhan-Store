@@ -1,4 +1,7 @@
-const CACHE_NAME = 'store-ni-yuhan-admin-v11';
+importScripts('../build-version.js');
+
+const BUILD_ID = self.__APP_BUILD_ID__ || 'development';
+const CACHE_NAME = `store-ni-yuhan-admin-${BUILD_ID}`;
 const CACHE_PREFIX = 'store-ni-yuhan-admin-';
 const APP_SHELL_URL = './store_ni_yuhan_main_branch_soa_system.html';
 const APP_FILES = [
@@ -9,6 +12,8 @@ const APP_FILES = [
     './manifest.webmanifest',
     '../supabase-config.js',
     '../supabase-client.js',
+    '../build-version.js',
+    '../app-update.js',
     '../store-logo.png',
     '../Staff/icons/store-logo-192.png',
     '../Staff/icons/store-logo-512.png'
@@ -49,12 +54,12 @@ self.addEventListener('fetch', event => {
 
     const requestUrl = new URL(event.request.url);
     if (requestUrl.origin !== self.location.origin && !isCacheableExternalRequest(event.request, requestUrl)) return;
+    if (requestUrl.pathname.endsWith('/build-version.json')) return;
 
     event.respondWith((async () => {
         const cache = await caches.open(CACHE_NAME);
         const cacheKey = event.request.mode === 'navigate' ? APP_SHELL_URL : event.request;
         const cached = await cache.match(cacheKey);
-        if (cached && event.request.mode !== 'navigate') return cached;
 
         try {
             const response = await fetch(event.request);

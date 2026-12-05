@@ -1,4 +1,7 @@
-const CACHE_NAME = 'store-ni-yuhan-staff-v15';
+importScripts('../build-version.js');
+
+const BUILD_ID = self.__APP_BUILD_ID__ || 'development';
+const CACHE_NAME = `store-ni-yuhan-staff-${BUILD_ID}`;
 const CACHE_PREFIX = 'store-ni-yuhan-staff-';
 const LEGACY_CACHE_NAMES = new Set(['store-ni-yuhan-v3']);
 const APP_FILES = [
@@ -7,6 +10,8 @@ const APP_FILES = [
     './styles-tailwind.css',
     './app.js',
     './manifest.webmanifest',
+    '../build-version.js',
+    '../app-update.js',
     '../store-logo.png',
     './icons/store-logo-192.png',
     './icons/store-logo-512.png'
@@ -47,12 +52,12 @@ self.addEventListener('fetch', event => {
 
     const requestUrl = new URL(event.request.url);
     if (requestUrl.origin !== self.location.origin && !isCacheableExternalRequest(event.request, requestUrl)) return;
+    if (requestUrl.pathname.endsWith('/build-version.json')) return;
 
     event.respondWith((async () => {
         const cache = await caches.open(CACHE_NAME);
         const cacheKey = event.request.mode === 'navigate' ? './index.html' : event.request;
         const cached = await cache.match(cacheKey);
-        if (cached && event.request.mode !== 'navigate') return cached;
 
         try {
             const response = await fetch(event.request);
